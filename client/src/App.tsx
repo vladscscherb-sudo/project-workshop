@@ -3,6 +3,7 @@ import './App.css';
 import { useUserMedia } from './audio/useUserMedia';
 import { MicPanel } from './components/MicPanel';
 import { useWebRTC } from './webrtc/useWebRTC';
+import { RemoteAudio } from './components/RemoteAudio';
 
 function App() {
     const audio = useUserMedia();
@@ -56,6 +57,11 @@ function App() {
                 <div>Peers: {rtc.peers.length > 0 ? rtc.peers.join(', ') : 'нет'}</div>
                 {rtc.error && <div style={{ color: '#ff5252' }}>Ошибка: {rtc.error}</div>}
             </div>
+
+            {/* <-- Скрытые аудио-элементы для каждого удалённого участника */}
+            {Array.from(rtc.remoteStreams.entries()).map(([peerId, stream]) => (
+                <RemoteAudio key={peerId} stream={stream} />
+            ))}
         </section>
     );
 }
