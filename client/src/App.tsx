@@ -20,7 +20,10 @@ function App() {
         }
         await rtc.joinRoom(roomId, userId);
     };
-
+    const handleLeave = () => {
+        rtc.leaveRoom();
+        audio.stop();
+    };
     return (
         <section id="center" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', alignItems: 'center' }}>
             <h1>Проверка микрофона и WebRTC (Caller)</h1>
@@ -48,7 +51,7 @@ function App() {
                 {rtc.status !== 'connected' ? (
                     <button onClick={() => void handleJoin()}>Войти в комнату</button>
                 ) : (
-                    <button onClick={rtc.leaveRoom}>Выйти</button>
+                    <button onClick={handleLeave}>Выйти</button>
                 )}
             </div>
 
