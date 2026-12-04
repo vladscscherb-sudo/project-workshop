@@ -2,6 +2,11 @@ export const DEFAULT_RTC_CONFIG: RTCConfiguration = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
+        {
+            urls: 'turn:YOUR_DOMAIN_OR_IP:3478',
+            username: 'username',
+            credential: 'password',
+        },
     ],
 };
 
@@ -88,7 +93,6 @@ export class WebRTCService {
         const pc = this.createPeerConnection(peerId);
 
         await pc.setRemoteDescription(offer);
-
         await this.flushCandidates(peerId, pc);
 
         const answer = await pc.createAnswer();
@@ -106,11 +110,8 @@ export class WebRTCService {
         }
 
         await pc.setRemoteDescription(answer);
-
-
         await this.flushCandidates(peerId, pc);
     }
-
 
     async addIceCandidate(peerId: string, candidate: RTCIceCandidateInit): Promise<void> {
         const pc = this.peers.get(peerId);
@@ -132,7 +133,6 @@ export class WebRTCService {
             this.remoteCandidates.get(peerId)!.push(candidate);
         }
     }
-
 
     private async flushCandidates(peerId: string, pc: RTCPeerConnection): Promise<void> {
         const candidates = this.remoteCandidates.get(peerId);
@@ -157,7 +157,6 @@ export class WebRTCService {
     }
 
     closePeer(peerId: string): void {
-
         this.remoteCandidates.delete(peerId);
 
         const pc = this.peers.get(peerId);
