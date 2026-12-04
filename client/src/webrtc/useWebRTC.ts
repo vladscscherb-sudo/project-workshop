@@ -14,6 +14,7 @@ export interface UseWebRTCResult {
     status: RoomStatus;
     peers: string[];
     error: string | null;
+    remoteStreams: Map<string, MediaStream>;
     joinRoom: (roomId: string, userId: string) => Promise<void>;
     leaveRoom: () => void;
 }
@@ -27,6 +28,7 @@ export function useWebRTC({
     const [status, setStatus] = useState<RoomStatus>('disconnected');
     const [peers, setPeers] = useState<string[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map());
 
     const signalingRef = useRef<SignalingClient | null>(null);
     const webrtcRef = useRef<WebRTCService | null>(null);
@@ -55,6 +57,13 @@ export function useWebRTC({
                 console.log(`[WebRTC] Участник ${message.userId} вышел`);
                 webrtc.closePeer(message.userId);
                 setPeers(webrtc.getPeerIds());
+
+                setRemoteStreams((prev) => {
+                    if (!prev.has(message.userId)) return prev;
+                    const next = new Map(prev);
+                    next.delete(message.userId);
+                    return next;
+                });
                 break;
             }
             case 'offer': {
@@ -79,7 +88,8 @@ export function useWebRTC({
                 break;
             }
             case 'candidate': {
-                console.log(`[WebRTC] Получен ICE-кандидат от ${message.from}`);
+
+                void webrtc.addIceCandidate(message.from, message.candidate);
                 break;
             }
             case 'error': {
@@ -96,6 +106,7 @@ export function useWebRTC({
         webrtcRef.current = null;
         signalingRef.current = null;
         setPeers([]);
+        setRemoteStreams(new Map());
         setStatus('disconnected');
     }, []);
 
@@ -109,6 +120,7 @@ export function useWebRTC({
                 onClose: () => {
                     webrtcRef.current?.closeAll();
                     setPeers([]);
+                    setRemoteStreams(new Map());
                     setStatus('disconnected');
                 },
                 onError: () => {
@@ -131,6 +143,14 @@ export function useWebRTC({
                 },
                 onIceCandidate: (peerId, candidate) => {
                     signaling.sendCandidate(peerId, candidate);
+                },
+
+                onRemoteTrack: (peerId, stream) => {
+                    setRemoteStreams((prev) => {
+                        const next = new Map(prev);
+                        next.set(peerId, stream);
+                        return next;
+                    });
                 },
                 onConnectionStateChange: (peerId, state) => {
                     console.log(`[WebRTC] Состояние соединения с ${peerId}: ${state}`);
@@ -165,6 +185,7 @@ export function useWebRTC({
         status,
         peers,
         error,
+        remoteStreams,
         joinRoom,
         leaveRoom,
     };

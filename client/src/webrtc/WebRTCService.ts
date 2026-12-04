@@ -19,6 +19,8 @@ export class WebRTCService {
     private readonly events: WebRTCServiceEvents;
     private localStream: MediaStream | null = null;
 
+    private readonly remoteCandidates = new Map<string, RTCIceCandidateInit[]>();
+
     constructor(events: WebRTCServiceEvents, config: RTCConfiguration = DEFAULT_RTC_CONFIG) {
         this.events = events;
         this.config = config;
@@ -87,6 +89,8 @@ export class WebRTCService {
 
         await pc.setRemoteDescription(offer);
 
+        await this.flushCandidates(peerId, pc);
+
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         this.events.onAnswerCreated(peerId, answer);
@@ -102,6 +106,46 @@ export class WebRTCService {
         }
 
         await pc.setRemoteDescription(answer);
+
+
+        await this.flushCandidates(peerId, pc);
+    }
+
+
+    async addIceCandidate(peerId: string, candidate: RTCIceCandidateInit): Promise<void> {
+        const pc = this.peers.get(peerId);
+        if (!pc) {
+            console.warn(`[WebRTC] PeerConnection для ${peerId} не найден при добавлении ICE-кандидата`);
+            return;
+        }
+
+        if (pc.remoteDescription) {
+            try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch (err) {
+                console.error(`[WebRTC] Ошибка addIceCandidate для ${peerId}:`, err);
+            }
+        } else {
+            if (!this.remoteCandidates.has(peerId)) {
+                this.remoteCandidates.set(peerId, []);
+            }
+            this.remoteCandidates.get(peerId)!.push(candidate);
+        }
+    }
+
+
+    private async flushCandidates(peerId: string, pc: RTCPeerConnection): Promise<void> {
+        const candidates = this.remoteCandidates.get(peerId);
+        if (!candidates) return;
+
+        for (const candidate of candidates) {
+            try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch (err) {
+                console.error(`[WebRTC] Ошибка flushCandidates для ${peerId}:`, err);
+            }
+        }
+        this.remoteCandidates.delete(peerId);
     }
 
     getPeer(peerId: string): RTCPeerConnection | undefined {
@@ -113,6 +157,9 @@ export class WebRTCService {
     }
 
     closePeer(peerId: string): void {
+
+        this.remoteCandidates.delete(peerId);
+
         const pc = this.peers.get(peerId);
         if (!pc) return;
 
