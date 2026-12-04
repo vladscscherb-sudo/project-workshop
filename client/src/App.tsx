@@ -58,9 +58,8 @@ function App() {
                 {rtc.error && <div style={{ color: '#ff5252' }}>Ошибка: {rtc.error}</div>}
             </div>
 
-            {/* <-- Скрытые аудио-элементы для каждого удалённого участника */}
             {Array.from(rtc.remoteStreams.entries()).map(([peerId, stream]) => (
-                <RemoteAudio key={peerId} stream={stream} />
+                peerId !== userId ? <RemoteAudio key={peerId} stream={stream} /> : null
             ))}
         </section>
     );
